@@ -1,0 +1,238 @@
+```html
+<!-- ... existing code ... -->
+                        <!-- SOLD / UNSOLD Stamp Overlay -->
+                        <div id="status-stamp" class="hidden absolute inset-0 bg-stadium-950/80 backdrop-blur-[3px] z-20 flex-col items-center justify-center p-4 text-center">
+                            <div id="status-stamp-text" class="stamp-sold border-4 border-emerald-400 text-emerald-400 font-display text-5xl sm:text-6xl font-black uppercase px-8 py-2 rounded-2xl tracking-widest shadow-2xl mb-3">
+                                SOLD!
+                            </div>
+                            <div id="status-stamp-detail" class="text-white font-display text-xl sm:text-2xl font-bold uppercase tracking-wide"></div>
+                            <div id="auto-next-countdown" class="mt-4 px-4 py-1.5 rounded-full bg-stadium-900/90 border border-gold-500/40 text-gold-400 text-xs font-bold uppercase tracking-wider">
+                                Next player in 3...
+                            </div>
+                        </div>
+
+                        <!-- Player Info -->
+                        <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+<!-- ... existing code ... -->
+                            <!-- Countdown Timer -->
+                            <div class="flex flex-col items-center justify-center bg-stadium-950/90 border border-white/10 rounded-2xl p-3 min-w-[100px]">
+                                <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Auto Timer</span>
+                                <span id="auction-timer" class="font-display text-4xl font-bold text-gold-400 leading-none mt-1">10</span>
+                                <span class="text-[9px] text-slate-500 font-bold uppercase mt-1">SEC</span>
+                            </div>
+                        </div>
+
+                        <!-- Prominent 10-Second Auto Progress Bar -->
+                        <div class="mt-4 w-full h-2.5 bg-stadium-950/90 rounded-full overflow-hidden border border-white/10">
+                            <div id="auction-timer-bar" class="h-full bg-gradient-to-r from-gold-400 to-amber-500 transition-all duration-300 ease-linear" style="width: 100%"></div>
+                        </div>
+
+                        <!-- Current Highest Bid Banner -->
+<!-- ... existing code ... -->
+                    <!-- Host Controls Bar (Only visible to Host) -->
+                    <div id="host-controls-panel" class="hidden glass-panel rounded-2xl p-3.5 border border-gold-500/20 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 text-xs text-slate-300">
+                            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold uppercase"><i class="fa-solid fa-bolt mr-1"></i> Auto-Mode ON</span>
+                            <span class="hidden sm:inline text-slate-400">10s timer • Auto Sold/Unsold & Next</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="hostTogglePause()" id="btn-host-pause" class="px-4 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-300 text-xs font-bold uppercase transition">
+                                <i class="fa-solid fa-pause mr-1"></i> Pause
+                            </button>
+                            <button onclick="hostConfirmReset()" class="px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/30 text-rose-300 text-xs font-bold uppercase transition" title="Reset Auction">
+                                <i class="fa-solid fa-rotate-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+<!-- ... existing code ... -->
+        // 1. CONSTANTS & DATA (10 Teams, 90 Players)
+        // ==========================================
+        const INITIAL_PURSE = 120000; // 120.0k
+        const TIMER_SECONDS = 10;
+        const AUTO_NEXT_SECONDS = 3;
+        const MIN_SQUAD = 11;
+        const MAX_SQUAD = 18;
+        const MAX_OS = 8;
+<!-- ... existing code ... -->
+        let roomData = null;
+        let timerInterval = null;
+        let soundEnabled = true;
+        let lastAnnouncedIndex = -1;
+        let currentPoolFilter = 'ALL';
+        let isAutoProcessing = false; // Prevents duplicate auto-finalize/auto-next calls
+        let lastTimerTickSec = -1;
+<!-- ... existing code ... -->
+            return {
+                hostId,
+                hostName,
+                status: 'LOBBY', // LOBBY | LIVE | TRANSITION | PAUSED | ENDED
+                currentIndex: 0,
+                currentBid: players[0].base,
+                currentBidder: null,
+                hasBid: false,
+                timerEnd: null,
+                nextPlayerAt: null,
+                remainingPauseMs: null,
+                bidHistory: [],
+                teams,
+                players,
+                lastEvent: null
+            };
+        }
+<!-- ... existing code ... -->
+        window.startAuction = async () => {
+            if (!isHost()) return;
+            const p0 = roomData.players[0];
+            try {
+                await updateDoc(roomRef, {
+                    status: 'LIVE',
+                    currentIndex: 0,
+                    currentBid: p0.base,
+                    currentBidder: null,
+                    hasBid: false,
+                    bidHistory: [],
+                    timerEnd: Date.now() + TIMER_SECONDS * 1000,
+                    nextPlayerAt: null,
+                    remainingPauseMs: null,
+                    lastEvent: null
+                });
+                playSound('bid');
+            } catch (e) { showToast("Failed to start auction.", "error"); }
+        };
+<!-- ... existing code ... -->
+        window.hostTogglePause = async () => {
+            if (!isHost()) return;
+            if (roomData.status === 'LIVE') {
+                const rem = roomData.timerEnd ? Math.max(1000, roomData.timerEnd - Date.now()) : TIMER_SECONDS * 1000;
+                await updateDoc(roomRef, { status: 'PAUSED', timerEnd: null, remainingPauseMs: rem });
+            } else if (roomData.status === 'PAUSED') {
+                const resumeMs = roomData.remainingPauseMs || TIMER_SECONDS * 1000;
+                await updateDoc(roomRef, { status: 'LIVE', timerEnd: Date.now() + resumeMs, remainingPauseMs: null });
+            }
+        };
+
+        window.hostMarkSoldOrUnsold = async () => {
+            if (!isHost() || isAutoProcessing) return;
+            if (!roomData || roomData.status !== 'LIVE') return;
+
+            isAutoProcessing = true;
+            const idx = roomData.currentIndex;
+            const players = [...roomData.players];
+            const p = { ...players[idx] };
+            const updates = {};
+
+            if (roomData.hasBid && roomData.currentBidder) {
+                const winnerId = roomData.currentBidder;
+                const price = roomData.currentBid;
+                p.status = 'SOLD';
+                p.soldTo = winnerId;
+                p.soldPrice = price;
+                players[idx] = p;
+
+                const winnerTeam = { ...roomData.teams[winnerId] };
+                const newPlayers = [...winnerTeam.players, { name: p.name, role: p.role, nat: p.nat, price }];
+                updates[`teams.${winnerId}.purse`] = winnerTeam.purse - price;
+                updates[`teams.${winnerId}.players`] = newPlayers;
+                updates.lastEvent = { type: 'SOLD', player: p.name, teamId: winnerId, price, ts: Date.now() };
+            } else {
+                p.status = 'UNSOLD';
+                players[idx] = p;
+                updates.lastEvent = { type: 'UNSOLD', player: p.name, teamId: null, price: 0, ts: Date.now() };
+            }
+
+            updates.players = players;
+            updates.status = 'TRANSITION';
+            updates.timerEnd = null;
+            updates.nextPlayerAt = Date.now() + AUTO_NEXT_SECONDS * 1000;
+
+            try {
+                await updateDoc(roomRef, updates);
+            } catch (e) {
+                console.error("Auto-finalize error:", e);
+            } finally {
+                isAutoProcessing = false;
+            }
+        };
+
+        window.hostNextPlayer = async () => {
+            if (!isHost() || isAutoProcessing) return;
+            isAutoProcessing = true;
+            const nextIdx = roomData.currentIndex + 1;
+
+            try {
+                if (nextIdx >= roomData.players.length) {
+                    await updateDoc(roomRef, { status: 'ENDED', timerEnd: null, nextPlayerAt: null });
+                    return showToast("Auction Completed!", "gold");
+                }
+                const np = roomData.players[nextIdx];
+                await updateDoc(roomRef, {
+                    status: 'LIVE',
+                    currentIndex: nextIdx,
+                    currentBid: np.base,
+                    currentBidder: null,
+                    hasBid: false,
+                    bidHistory: [],
+                    timerEnd: Date.now() + TIMER_SECONDS * 1000,
+                    nextPlayerAt: null,
+                    remainingPauseMs: null,
+                    lastEvent: null
+                });
+            } catch (e) {
+                console.error("Auto-next error:", e);
+            } finally {
+                isAutoProcessing = false;
+            }
+        };
+<!-- ... existing code ... -->
+        // Automated Timer & Transition Loop
+        function updateTimerDisplay() {
+            const timerEl = document.getElementById('auction-timer');
+            const barEl = document.getElementById('auction-timer-bar');
+            const nextCdEl = document.getElementById('auto-next-countdown');
+            if (!roomData) return;
+
+            if (roomData.status === 'TRANSITION' && roomData.nextPlayerAt) {
+                const remNext = Math.max(0, Math.ceil((roomData.nextPlayerAt - Date.now()) / 1000));
+                timerEl.textContent = '0';
+                barEl.style.width = '0%';
+                if (nextCdEl) {
+                    const isLast = roomData.currentIndex + 1 >= roomData.players.length;
+                    nextCdEl.textContent = isLast
+                        ? `Finishing auction in ${remNext}...`
+                        : `Next player in ${remNext}...`;
+                }
+                if (remNext === 0 && isHost() && !isAutoProcessing) {
+                    hostNextPlayer();
+                }
+                return;
+            }
+
+            if (roomData.status !== 'LIVE' || !roomData.timerEnd) {
+                timerEl.textContent = roomData.status === 'PAUSED' ? 'II' : '0';
+                return;
+            }
+
+            const msLeft = Math.max(0, roomData.timerEnd - Date.now());
+            const left = Math.ceil(msLeft / 1000);
+            const pct = Math.max(0, Math.min(100, (msLeft / (TIMER_SECONDS * 1000)) * 100));
+
+            timerEl.textContent = left;
+            timerEl.className = `font-display text-4xl font-bold leading-none mt-1 ${left <= 3 ? 'text-rose-500 animate-pulse' : 'text-gold-400'}`;
+            barEl.style.width = `${pct}%`;
+            barEl.className = `h-full transition-all duration-200 ease-linear ${left <= 3 ? 'bg-gradient-to-r from-rose-500 to-red-600' : 'bg-gradient-to-r from-gold-400 to-amber-500'}`;
+
+            // Subtle tick sound in last 3 seconds
+            if (left <= 3 && left > 0 && left !== lastTimerTickSec) {
+                lastTimerTickSec = left;
+                playSound('tick');
+            }
+            if (left > 3) lastTimerTickSec = -1;
+
+            if (msLeft === 0 && isHost() && !isAutoProcessing && !roomData.lastEvent) {
+                hostMarkSoldOrUnsold();
+            }
+        }
+        setInterval(updateTimerDisplay, 200);
+<!-- ... existing code ... -->
+```
