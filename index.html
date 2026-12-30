@@ -277,3 +277,737 @@
         <div class="glass-panel rounded-2xl max-w-md w-full p-5 border border-white/15 max-h-[80vh] flex flex-col">
             <div class="flex items-center justify-between pb-3 border-b border-white/10">
                 <h3 id="modal-team-title" class
+         <button onclick="closeSquadModal()" class="w-8 h-8 rounded-lg bg-stadium-800 text-slate-300 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="modal-team-stats" class="flex justify-between text-xs text-slate-400 py-2.5 border-b border-white/10"></div>
+            <div id="modal-team-players" class="overflow-y-auto py-3 space-y-2 flex-1"></div>
+        </div>
+    </div>
+    
+    <script>
+
+        // ==========================================
+        // 1. CONSTANTS & FULL 160+ PLAYER POOL
+        // ==========================================
+        const INITIAL_PURSE = 120000; // 120.0k
+        const TIMER_SECONDS = 10;
+        const AUTO_NEXT_SECONDS = 3;
+        const MAX_SQUAD = 18;
+        const MAX_OS = 8;
+
+        const TEAM_DEFS = [
+            { id: 'MI', name: 'Mumbai Indians', color: '#004BA0' },
+            { id: 'CSK', name: 'Chennai Super Kings', color: '#F9CD05' },
+            { id: 'RCB', name: 'Royal Challengers', color: '#EC1C24' },
+            { id: 'KKR', name: 'Kolkata Knight Riders', color: '#3A225D' },
+            { id: 'SRH', name: 'Sunrisers Hyderabad', color: '#FF822A' },
+            { id: 'RR', name: 'Rajasthan Royals', color: '#EA1A85' },
+            { id: 'DC', name: 'Delhi Capitals', color: '#0078BC' },
+            { id: 'PBKS', name: 'Punjab Kings', color: '#ED1B24' },
+            { id: 'GT', name: 'Gujarat Titans', color: '#1B2133' },
+            { id: 'LSG', name: 'Lucknow Super Giants', color: '#00A8E8' }
+        ];
+
+        const BASE_PLAYERS = [
+            // SET 1: MARQUEE (14)
+            { name: "Virat Kohli", role: "BAT", nat: "IND", base: 2000, set: "MARQUEE" },
+            { name: "Rohit Sharma", role: "BAT", nat: "IND", base: 2000, set: "MARQUEE" },
+            { name: "Jasprit Bumrah", role: "BOWL", nat: "IND", base: 2000, set: "MARQUEE" },
+            { name: "Hardik Pandya", role: "AR", nat: "IND", base: 2000, set: "MARQUEE" },
+            { name: "Rishabh Pant", role: "WK", nat: "IND", base: 2000, set: "MARQUEE" },
+            { name: "MS Dhoni", role: "WK", nat: "IND", base: 2000, set: "MARQUEE" },
+            { name: "Suryakumar Yadav", role: "BAT", nat: "IND", base: 2000, set: "MARQUEE" },
+            { name: "Jos Buttler", role: "WK", nat: "OS", base: 2000, set: "MARQUEE" },
+            { name: "Pat Cummins", role: "BOWL", nat: "OS", base: 2000, set: "MARQUEE" },
+            { name: "Rashid Khan", role: "BOWL", nat: "OS", base: 2000, set: "MARQUEE" },
+            { name: "Shreyas Iyer", role: "BAT", nat: "IND", base: 2000, set: "MARQUEE" },
+            { name: "KL Rahul", role: "WK", nat: "IND", base: 2000, set: "MARQUEE" },
+            { name: "Mitchell Starc", role: "BOWL", nat: "OS", base: 2000, set: "MARQUEE" },
+            { name: "Arshdeep Singh", role: "BOWL", nat: "IND", base: 2000, set: "MARQUEE" },
+
+            // SET 2: BATTERS (28)
+            { name: "Shubman Gill", role: "BAT", nat: "IND", base: 2000, set: "BATTERS" },
+            { name: "Yashasvi Jaiswal", role: "BAT", nat: "IND", base: 2000, set: "BATTERS" },
+            { name: "Ruturaj Gaikwad", role: "BAT", nat: "IND", base: 1500, set: "BATTERS" },
+            { name: "Travis Head", role: "BAT", nat: "OS", base: 2000, set: "BATTERS" },
+            { name: "Rinku Singh", role: "BAT", nat: "IND", base: 1500, set: "BATTERS" },
+            { name: "Tilak Varma", role: "BAT", nat: "IND", base: 1500, set: "BATTERS" },
+            { name: "David Miller", role: "BAT", nat: "OS", base: 1500, set: "BATTERS" },
+            { name: "Faf du Plessis", role: "BAT", nat: "OS", base: 1500, set: "BATTERS" },
+            { name: "Rajat Patidar", role: "BAT", nat: "IND", base: 1500, set: "BATTERS" },
+            { name: "Sai Sudharsan", role: "BAT", nat: "IND", base: 1500, set: "BATTERS" },
+            { name: "Jake Fraser-McGurk", role: "BAT", nat: "OS", base: 2000, set: "BATTERS" },
+            { name: "Devon Conway", role: "BAT", nat: "OS", base: 2000, set: "BATTERS" },
+            { name: "Harry Brook", role: "BAT", nat: "OS", base: 2000, set: "BATTERS" },
+            { name: "Aiden Markram", role: "BAT", nat: "OS", base: 2000, set: "BATTERS" },
+            { name: "Shimron Hetmyer", role: "BAT", nat: "OS", base: 1500, set: "BATTERS" },
+            { name: "Tim David", role: "BAT", nat: "OS", base: 1500, set: "BATTERS" },
+            { name: "Rovman Powell", role: "BAT", nat: "OS", base: 1500, set: "BATTERS" },
+            { name: "Tristan Stubbs", role: "BAT", nat: "OS", base: 1500, set: "BATTERS" },
+            { name: "Devdutt Padikkal", role: "BAT", nat: "IND", base: 1000, set: "BATTERS" },
+            { name: "Rahul Tripathi", role: "BAT", nat: "IND", base: 750, set: "BATTERS" },
+            { name: "Prithvi Shaw", role: "BAT", nat: "IND", base: 750, set: "BATTERS" },
+            { name: "Ajinkya Rahane", role: "BAT", nat: "IND", base: 1500, set: "BATTERS" },
+            { name: "Mayank Agarwal", role: "BAT", nat: "IND", base: 1000, set: "BATTERS" },
+            { name: "Nitish Rana", role: "BAT", nat: "IND", base: 1500, set: "BATTERS" },
+            { name: "Manish Pandey", role: "BAT", nat: "IND", base: 750, set: "BATTERS" },
+            { name: "Shashank Singh", role: "BAT", nat: "IND", base: 1000, set: "BATTERS" },
+            { name: "Ashutosh Sharma", role: "BAT", nat: "IND", base: 500, set: "BATTERS" },
+            { name: "Ayush Badoni", role: "BAT", nat: "IND", base: 500, set: "BATTERS" },
+
+            // SET 3: ALL-ROUNDERS (32)
+            { name: "Abhishek Sharma", role: "AR", nat: "IND", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Ravindra Jadeja", role: "AR", nat: "IND", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Andre Russell", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Sunil Narine", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Axar Patel", role: "AR", nat: "IND", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Glenn Maxwell", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Marcus Stoinis", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Cameron Green", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Shivam Dube", role: "AR", nat: "IND", base: 1500, set: "ALL-ROUNDERS" },
+            { name: "Sam Curran", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Liam Livingstone", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Venkatesh Iyer", role: "AR", nat: "IND", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Mitchell Marsh", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Rachin Ravindra", role: "AR", nat: "OS", base: 1500, set: "ALL-ROUNDERS" },
+            { name: "Will Jacks", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Nitish Kumar Reddy", role: "AR", nat: "IND", base: 1500, set: "ALL-ROUNDERS" },
+            { name: "Riyan Parag", role: "AR", nat: "IND", base: 1500, set: "ALL-ROUNDERS" },
+            { name: "Washington Sundar", role: "AR", nat: "IND", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Krunal Pandya", role: "AR", nat: "IND", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Rahul Tewatia", role: "AR", nat: "IND", base: 1500, set: "ALL-ROUNDERS" },
+            { name: "Shahrukh Khan", role: "AR", nat: "IND", base: 1000, set: "ALL-ROUNDERS" },
+            { name: "Ramandeep Singh", role: "AR", nat: "IND", base: 1000, set: "ALL-ROUNDERS" },
+            { name: "Harshal Patel", role: "AR", nat: "IND", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Shardul Thakur", role: "AR", nat: "IND", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Marco Jansen", role: "AR", nat: "OS", base: 1250, set: "ALL-ROUNDERS" },
+            { name: "Azmatullah Omarzai", role: "AR", nat: "OS", base: 1500, set: "ALL-ROUNDERS" },
+            { name: "Romario Shepherd", role: "AR", nat: "OS", base: 1500, set: "ALL-ROUNDERS" },
+            { name: "Moeen Ali", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Glenn Phillips", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Daryl Mitchell", role: "AR", nat: "OS", base: 2000, set: "ALL-ROUNDERS" },
+            { name: "Abdul Samad", role: "AR", nat: "IND", base: 500, set: "ALL-ROUNDERS" },
+            { name: "Naman Dhir", role: "AR", nat: "IND", base: 500, set: "ALL-ROUNDERS" },
+
+            // SET 4: WICKETKEEPERS (20)
+            { name: "Sanju Samson", role: "WK", nat: "IND", base: 2000, set: "WICKETKEEPERS" },
+            { name: "Heinrich Klaasen", role: "WK", nat: "OS", base: 2000, set: "WICKETKEEPERS" },
+            { name: "Nicholas Pooran", role: "WK", nat: "OS", base: 2000, set: "WICKETKEEPERS" },
+            { name: "Ishan Kishan", role: "WK", nat: "IND", base: 2000, set: "WICKETKEEPERS" },
+            { name: "Phil Salt", role: "WK", nat: "OS", base: 2000, set: "WICKETKEEPERS" },
+            { name: "Quinton de Kock", role: "WK", nat: "OS", base: 2000, set: "WICKETKEEPERS" },
+            { name: "Jitesh Sharma", role: "WK", nat: "IND", base: 1000, set: "WICKETKEEPERS" },
+            { name: "Dhruv Jurel", role: "WK", nat: "IND", base: 1500, set: "WICKETKEEPERS" },
+            { name: "Prabhsimran Singh", role: "WK", nat: "IND", base: 1000, set: "WICKETKEEPERS" },
+            { name: "Rahmanullah Gurbaz", role: "WK", nat: "OS", base: 2000, set: "WICKETKEEPERS" },
+            { name: "Josh Inglis", role: "WK", nat: "OS", base: 2000, set: "WICKETKEEPERS" },
+            { name: "Jonny Bairstow", role: "WK", nat: "OS", base: 2000, set: "WICKETKEEPERS" },
+            { name: "Ryan Rickelton", role: "WK", nat: "OS", base: 1000, set: "WICKETKEEPERS" },
+            { name: "Anuj Rawat", role: "WK", nat: "IND", base: 500, set: "WICKETKEEPERS" },
+            { name: "Abhishek Porel", role: "WK", nat: "IND", base: 750, set: "WICKETKEEPERS" },
+            { name: "Dinesh Karthik", role: "WK", nat: "IND", base: 1000, set: "WICKETKEEPERS" },
+            { name: "Shai Hope", role: "WK", nat: "OS", base: 1250, set: "WICKETKEEPERS" },
+            { name: "Kusal Mendis", role: "WK", nat: "OS", base: 1000, set: "WICKETKEEPERS" },
+            { name: "Wriddhiman Saha", role: "WK", nat: "IND", base: 750, set: "WICKETKEEPERS" },
+            { name: "Kumar Kushagra", role: "WK", nat: "IND", base: 500, set: "WICKETKEEPERS" },
+
+            // SET 5: FAST BOWLERS (36)
+            { name: "Mohammed Shami", role: "BOWL", nat: "IND", base: 2000, set: "FAST BOWLERS" },
+            { name: "Mohammed Siraj", role: "BOWL", nat: "IND", base: 2000, set: "FAST BOWLERS" },
+            { name: "Trent Boult", role: "BOWL", nat: "OS", base: 2000, set: "FAST BOWLERS" },
+            { name: "Kagiso Rabada", role: "BOWL", nat: "OS", base: 2000, set: "FAST BOWLERS" },
+            { name: "Josh Hazlewood", role: "BOWL", nat: "OS", base: 2000, set: "FAST BOWLERS" },
+            { name: "Harshit Rana", role: "BOWL", nat: "IND", base: 1500, set: "FAST BOWLERS" },
+            { name: "Mayank Yadav", role: "BOWL", nat: "IND", base: 1500, set: "FAST BOWLERS" },
+            { name: "Matheesha Pathirana", role: "BOWL", nat: "OS", base: 2000, set: "FAST BOWLERS" },
+            { name: "Bhuvneshwar Kumar", role: "BOWL", nat: "IND", base: 2000, set: "FAST BOWLERS" },
+            { name: "T Natarajan", role: "BOWL", nat: "IND", base: 2000, set: "FAST BOWLERS" },
+            { name: "Avesh Khan", role: "BOWL", nat: "IND", base: 2000, set: "FAST BOWLERS" },
+            { name: "Prasidh Krishna", role: "BOWL", nat: "IND", base: 2000, set: "FAST BOWLERS" },
+            { name: "Khaleel Ahmed", role: "BOWL", nat: "IND", base: 2000, set: "FAST BOWLERS" },
+            { name: "Mukesh Kumar", role: "BOWL", nat: "IND", base: 2000, set: "FAST BOWLERS" },
+            { name: "Deepak Chahar", role: "BOWL", nat: "IND", base: 2000, set: "FAST BOWLERS" },
+            { name: "Sandeep Sharma", role: "BOWL", nat: "IND", base: 1500, set: "FAST BOWLERS" },
+            { name: "Jofra Archer", role: "BOWL", nat: "OS", base: 2000, set: "FAST BOWLERS" },
+            { name: "Mark Wood", role: "BOWL", nat: "OS", base: 2000, set: "FAST BOWLERS" },
+            { name: "Lockie Ferguson", role: "BOWL", nat: "OS", base: 2000, set: "FAST BOWLERS" },
+            { name: "Anrich Nortje", role: "BOWL", nat: "OS", base: 2000, set: "FAST BOWLERS" },
+            { name: "Gerald Coetzee", role: "BOWL", nat: "OS", base: 1250, set: "FAST BOWLERS" },
+            { name: "Mustafizur Rahman", role: "BOWL", nat: "OS", base: 2000, set: "FAST BOWLERS" },
+            { name: "Alzarri Joseph", role: "BOWL", nat: "OS", base: 1500, set: "FAST BOWLERS" },
+            { name: "Naveen-ul-Haq", role: "BOWL", nat: "OS", base: 1500, set: "FAST BOWLERS" },
+            { name: "Fazalhaq Farooqi", role: "BOWL", nat: "OS", base: 1500, set: "FAST BOWLERS" },
+            { name: "Akash Deep", role: "BOWL", nat: "IND", base: 1000, set: "FAST BOWLERS" },
+            { name: "Yash Dayal", role: "BOWL", nat: "IND", base: 1000, set: "FAST BOWLERS" },
+            { name: "Mohsin Khan", role: "BOWL", nat: "IND", base: 1000, set: "FAST BOWLERS" },
+            { name: "Tushar Deshpande", role: "BOWL", nat: "IND", base: 1000, set: "FAST BOWLERS" },
+            { name: "Vaibhav Arora", role: "BOWL", nat: "IND", base: 750, set: "FAST BOWLERS" },
+            { name: "Umesh Yadav", role: "BOWL", nat: "IND", base: 1000, set: "FAST BOWLERS" },
+            { name: "Umran Malik", role: "BOWL", nat: "IND", base: 750, set: "FAST BOWLERS" },
+            { name: "Mohit Sharma", role: "BOWL", nat: "IND", base: 500, set: "FAST BOWLERS" },
+            { name: "Rasikh Salam", role: "BOWL", nat: "IND", base: 500, set: "FAST BOWLERS" },
+            { name: "Akash Madhwal", role: "BOWL", nat: "IND", base: 500, set: "FAST BOWLERS" },
+            { name: "Nathan Ellis", role: "BOWL", nat: "OS", base: 1250, set: "FAST BOWLERS" },
+
+            // SET 6: SPINNERS (22)
+            { name: "Yuzvendra Chahal", role: "BOWL", nat: "IND", base: 2000, set: "SPINNERS" },
+            { name: "Kuldeep Yadav", role: "BOWL", nat: "IND", base: 2000, set: "SPINNERS" },
+            { name: "Varun Chakravarthy", role: "BOWL", nat: "IND", base: 2000, set: "SPINNERS" },
+            { name: "Ravi Bishnoi", role: "BOWL", nat: "IND", base: 2000, set: "SPINNERS" },
+            { name: "Wanindu Hasaranga", role: "BOWL", nat: "OS", base: 2000, set: "SPINNERS" },
+            { name: "Noor Ahmad", role: "BOWL", nat: "OS", base: 2000, set: "SPINNERS" },
+            { name: "R Ashwin", role: "BOWL", nat: "IND", base: 2000, set: "SPINNERS" },
+            { name: "Rahul Chahar", role: "BOWL", nat: "IND", base: 1000, set: "SPINNERS" },
+            { name: "Maheesh Theekshana", role: "BOWL", nat: "OS", base: 2000, set: "SPINNERS" },
+            { name: "Adam Zampa", role: "BOWL", nat: "OS", base: 2000, set: "SPINNERS" },
+            { name: "Mitchell Santner", role: "BOWL", nat: "OS", base: 2000, set: "SPINNERS" },
+            { name: "Mujeeb Ur Rahman", role: "BOWL", nat: "OS", base: 1500, set: "SPINNERS" },
+            { name: "AM Ghazanfar", role: "BOWL", nat: "OS", base: 750, set: "SPINNERS" },
+            { name: "Sai Kishore", role: "BOWL", nat: "IND", base: 1000, set: "SPINNERS" },
+            { name: "Harpreet Brar", role: "BOWL", nat: "IND", base: 750, set: "SPINNERS" },
+            { name: "Suyash Sharma", role: "BOWL", nat: "IND", base: 500, set: "SPINNERS" },
+            { name: "Mayank Markande", role: "BOWL", nat: "IND", base: 500, set: "SPINNERS" },
+            { name: "Karn Sharma", role: "BOWL", nat: "IND", base: 500, set: "SPINNERS" },
+            { name: "Piyush Chawla", role: "BOWL", nat: "IND", base: 500, set: "SPINNERS" },
+            { name: "Shreyas Gopal", role: "BOWL", nat: "IND", base: 500, set: "SPINNERS" },
+            { name: "Swapnil Singh", role: "BOWL", nat: "IND", base: 500, set: "SPINNERS" },
+            { name: "Keshav Maharaj", role: "BOWL", nat: "OS", base: 750, set: "SPINNERS" },
+
+            // SET 7: UNCAPPED & EMERGING STARS (10)
+            { name: "Nehal Wadhera", role: "BAT", nat: "IND", base: 300, set: "UNCAPPED" },
+            { name: "Angkrish Raghuvanshi", role: "BAT", nat: "IND", base: 300, set: "UNCAPPED" },
+            { name: "Sameer Rizvi", role: "BAT", nat: "IND", base: 300, set: "UNCAPPED" },
+            { name: "Priyansh Arya", role: "BAT", nat: "IND", base: 300, set: "UNCAPPED" },
+            { name: "Vaibhav Suryavanshi", role: "BAT", nat: "IND", base: 300, set: "UNCAPPED" },
+            { name: "Anshul Kamboj", role: "AR", nat: "IND", base: 300, set: "UNCAPPED" },
+            { name: "Vijaykumar Vyshak", role: "BOWL", nat: "IND", base: 300, set: "UNCAPPED" },
+            { name: "Arjun Tendulkar", role: "AR", nat: "IND", base: 300, set: "UNCAPPED" },
+            { name: "Yash Thakur", role: "BOWL", nat: "IND", base: 300, set: "UNCAPPED" },
+            { name: "Musheer Khan", role: "AR", nat: "IND", base: 300, set: "UNCAPPED" }
+        ];
+
+ // ==========================================
+        // 2. STATE & FIREBASE (LOCAL FALLBACK INCLUDED)
+        // ==========================================
+        const FIREBASE_CONFIG = window.__firebase_config ? JSON.parse(window.__firebase_config) : null;
+        let db = null;
+        let roomRef = null;
+        let unsubscribe = null;
+        let isLocalMode = !FIREBASE_CONFIG;
+
+        const clientId = localStorage.getItem('ipl_cid') || ('u_' + Math.random().toString(36).slice(2, 9));
+        localStorage.setItem('ipl_cid', clientId);
+
+        let roomCode = null;
+        let roomData = null;
+        let soundEnabled = true;
+        let isAutoProcessing = false;
+        let lastTimerTickSec = -1;
+        let audioCtx = null;
+
+        function initApp() {
+            const connEl = document.getElementById('conn-status');
+            if (!isLocalMode) {
+                try {
+                    const app = initializeApp(FIREBASE_CONFIG);
+                    db = getFirestore(app);
+                    connEl.innerHTML = '<i class="fa-solid fa-circle text-emerald-400 mr-1 text-[8px]"></i> Online Multiplayer Ready';
+                } catch (e) {
+                    isLocalMode = true;
+                    connEl.innerHTML = '<i class="fa-solid fa-circle text-amber-400 mr-1 text-[8px]"></i> Demo / Single-Device Mode';
+                }
+            } else {
+                connEl.innerHTML = `<i class="fa-solid fa-circle text-amber-400 mr-1 text-[8px]"></i> Ready (${BASE_PLAYERS.length} players • Add Firebase config for cross-phone play)`;
+            }
+
+            const urlRoom = new URLSearchParams(window.location.search).get('room');
+            if (urlRoom) document.getElementById('input-room-code').value = urlRoom.toUpperCase();
+        }
+
+        function formatK(val) {
+            return (val / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+        }
+
+        function getNextBidIncrement(current) {
+            if (current < 2000) return 200;
+            if (current < 5000) return 500;
+            if (current < 15000) return 1000;
+            return 2000;
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                if (type === 'bid') { osc.frequency.value = 520; gain.gain.setValueAtTime(0.08, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.08); }
+                else if (type === 'tick') { osc.frequency.value = 880; gain.gain.setValueAtTime(0.04, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.05); }
+                else if (type === 'sold') { osc.frequency.value = 660; gain.gain.setValueAtTime(0.12, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.25); }
+            } catch (e) {}
+        }
+
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const color = type === 'error' ? 'border-rose-500/50 text-rose-300' : type === 'gold' ? 'border-gold-400/50 text-gold-400' : 'border-emerald-500/50 text-emerald-300';
+            el.className = `glass-panel border ${color} px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => el.remove(), 2600);
+        }
+
+        function isHost() {
+            return roomData && roomData.hostId === clientId;
+        }
+
+        function getMyTeamId() {
+            if (!roomData || !roomData.teams) return null;
+            return Object.keys(roomData.teams).find(id => roomData.teams[id].ownerId === clientId) || null;
+        }
+
+        function buildInitialRoomData(hostId, hostName) {
+            const teams = {};
+            TEAM_DEFS.forEach(t => {
+                teams[t.id] = { id: t.id, name: t.name, color: t.color, purse: INITIAL_PURSE, ownerId: null, ownerName: null, players: [] };
+            });
+            const players = BASE_PLAYERS.map(p => ({ ...p, status: 'PENDING', soldTo: null, soldPrice: 0 }));
+            return {
+                hostId,
+                hostName,
+                status: 'LOBBY',
+                currentIndex: 0,
+                currentBid: players[0].base,
+                currentBidder: null,
+                hasBid: false,
+                timerEnd: null,
+                nextPlayerAt: null,
+                remainingPauseMs: null,
+                bidHistory: [],
+                teams,
+                players,
+                lastEvent: null
+            };
+             }
+
+        async function saveRoomUpdates(updates) {
+            if (isLocalMode) {
+                Object.keys(updates).forEach(k => {
+                    if (k.includes('.')) {
+                        const parts = k.split('.');
+                        let cur = roomData;
+                        for (let i = 0; i < parts.length - 1; i++) cur = cur[parts[i]];
+                        cur[parts[parts.length - 1]] = updates[k];
+                    } else {
+                        roomData[k] = updates[k];
+                    }
+                });
+                renderAll();
+                return;
+            }
+            await updateDoc(roomRef, updates);
+        }
+
+        // ==========================================
+        // 3. ROOM ACTIONS
+        // ==========================================
+        window.handleCreateRoom = async () => {
+            const name = document.getElementById('input-player-name').value.trim() || 'Host';
+            roomCode = Math.random().toString(36).substring(2, 7).toUpperCase();
+            const initialData = buildInitialRoomData(clientId, name);
+            if (isLocalMode) {
+                roomData = initialData;
+                enterRoomUI();
+                showToast(`Room ${roomCode} created!`, 'gold');
+                return;
+            }
+            try {
+                roomRef = doc(db, 'ipl_rooms', roomCode);
+                await setDoc(roomRef, initialData);
+                subscribeRoom();
+                showToast(`Room ${roomCode} created!`, 'gold');
+            } catch (e) { showToast('Failed to create room', 'error'); }
+        };
+
+        window.handleJoinRoom = async () => {
+            const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+            if (code.length < 4) return showToast('Enter valid room code', 'error');
+            if (isLocalMode) return showToast('Add Firebase config for cross-phone join', 'error');
+            try {
+                roomCode = code;
+                roomRef = doc(db, 'ipl_rooms', roomCode);
+                const snap = await getDoc(roomRef);
+                if (!snap.exists()) return showToast('Room not found!', 'error');
+                subscribeRoom();
+            } catch (e) { showToast('Error joining room', 'error'); }
+        };
+
+        function subscribeRoom() {
+            if (unsubscribe) unsubscribe();
+            unsubscribe = onSnapshot(roomRef, (snap) => {
+                if (snap.exists()) {
+                    roomData = snap.data();
+                    enterRoomUI();
+                }
+            });
+        }
+
+        function enterRoomUI() {
+            document.getElementById('header-room-badge').classList.remove('hidden');
+            document.getElementById('header-room-badge').classList.add('flex');
+            document.getElementById('room-code-display').textContent = roomCode;
+            document.getElementById('lobby-code-text').textContent = roomCode;
+            renderAll();
+        }
+
+        window.selectTeam = async (teamId) => {
+            if (!roomData || roomData.status !== 'LOBBY') return;
+            const target = roomData.teams[teamId];
+            if (target.ownerId && target.ownerId !== clientId) return showToast('Team already taken!', 'error');
+            const myName = document.getElementById('input-player-name').value.trim() || 'Player';
+            const updates = {};
+            Object.keys(roomData.teams).forEach(id => {
+                if (roomData.teams[id].ownerId === clientId) {
+                    updates[`teams.${id}.ownerId`] = null;
+                    updates[`teams.${id}.ownerName`] = null;
+                }
+            });
+            updates[`teams.${teamId}.ownerId`] = clientId;
+            updates[`teams.${teamId}.ownerName`] = myName;
+            await saveRoomUpdates(updates);
+        };
+
+        window.startAuction = async () => {
+            if (!isHost()) return;
+            const p0 = roomData.players[0];
+            await saveRoomUpdates({
+                status: 'LIVE',
+                currentIndex: 0,
+                currentBid: p0.base,
+                currentBidder: null,
+                hasBid: false,
+                bidHistory: [],
+                timerEnd: Date.now() + TIMER_SECONDS * 1000,
+                nextPlayerAt: null,
+                remainingPauseMs: null,
+                lastEvent: null
+            });
+            playSound('bid');
+        };
+
+        window.placeBid = async () => {
+            if (!roomData || roomData.status !== 'LIVE') return;
+            const myTeamId = getMyTeamId();
+            if (!myTeamId) return showToast('You do not own a team!', 'error');
+            if (roomData.currentBidder === myTeamId) return showToast('You are already highest bidder!', 'gold');
+
+            const team = roomData.teams[myTeamId];
+            const p = roomData.players[roomData.currentIndex];
+            const nextBid = roomData.hasBid ? roomData.currentBid + getNextBidIncrement(roomData.currentBid) : p.base;
+
+            if (team.purse < nextBid) return showToast('Not enough purse!', 'error');
+            if (team.players.length >= MAX_SQUAD) return showToast('Squad full (18)!', 'error');
+            const osCount = team.players.filter(x => x.nat === 'OS').length;
+            if (p.nat === 'OS' && osCount >= MAX_OS) return showToast('Max 8 Overseas reached!', 'error');
+
+            const history = [{ teamId: myTeamId, amount: nextBid, ts: Date.now() }, ...(roomData.bidHistory || [])].slice(0, 12);
+            await saveRoomUpdates({
+                currentBid: nextBid,
+                currentBidder: myTeamId,
+                hasBid: true,
+                timerEnd: Date.now() + TIMER_SECONDS * 1000,
+                bidHistory: history
+            });
+            playSound('bid');
+        };
+
+        window.hostTogglePause = async () => {
+            if (!isHost()) return;
+            if (roomData.status === 'LIVE') {
+                const rem = roomData.timerEnd ? Math.max(1000, roomData.timerEnd - Date.now()) : TIMER_SECONDS * 1000;
+                await saveRoomUpdates({ status: 'PAUSED', timerEnd: null, remainingPauseMs: rem });
+            } else if (roomData.status === 'PAUSED') {
+                const resumeMs = roomData.remainingPauseMs || TIMER_SECONDS * 1000;
+                await saveRoomUpdates({ status: 'LIVE', timerEnd: Date.now() + resumeMs, remainingPauseMs: null });
+            }
+        };
+
+        window.hostConfirmReset = async () => {
+            if (!isHost()) return;
+            if (!confirm('Reset the whole auction?')) return;
+            const fresh = buildInitialRoomData(clientId, roomData.hostName);
+            await saveRoomUpdates(fresh);
+        };
+
+        window.hostMarkSoldOrUnsold = async () => {
+            if (!isHost() || isAutoProcessing || !roomData || roomData.status !== 'LIVE') return;
+            isAutoProcessing = true;
+            const idx = roomData.currentIndex;
+            const players = [...roomData.players];
+            const p = { ...players[idx] };
+            const updates = {};
+
+            if (roomData.hasBid && roomData.currentBidder) {
+                const winnerId = roomData.currentBidder;
+                const price = roomData.currentBid;
+                p.status = 'SOLD';
+                p.soldTo = winnerId;
+                p.soldPrice = price;
+                players[idx] = p;
+                const winnerTeam = { ...roomData.teams[winnerId] };
+                const newPlayers = [...winnerTeam.players, { name: p.name, role: p.role, nat: p.nat, price }];
+                updates[`teams.${winnerId}.purse`] = winnerTeam.purse - price;
+                updates[`teams.${winnerId}.players`] = newPlayers;
+                updates.lastEvent = { type: 'SOLD', player: p.name, teamId: winnerId, price, ts: Date.now() };
+                playSound('sold');
+            } else {
+                p.status = 'UNSOLD';
+                players[idx] = p;
+                updates.lastEvent = { type: 'UNSOLD', player: p.name, teamId: null, price: 0, ts: Date.now() };
+            }
+
+            updates.players = players;
+            updates.status = 'TRANSITION';
+            updates.timerEnd = null;
+            updates.nextPlayerAt = Date.now() + AUTO_NEXT_SECONDS * 1000;
+            try { await saveRoomUpdates(updates); } finally { isAutoProcessing = false; }
+        };
+
+        window.hostNextPlayer = async () => {
+            if (!isHost() || isAutoProcessing) return;
+            isAutoProcessing = true;
+            const nextIdx = roomData.currentIndex + 1;
+            try {
+                if (nextIdx >= roomData.players.length) {
+                    await saveRoomUpdates({ status: 'ENDED', timerEnd: null, nextPlayerAt: null });
+                    return showToast('Auction Completed!', 'gold');
+                }
+                const np = roomData.players[nextIdx];
+                await saveRoomUpdates({
+                    status: 'LIVE',
+                    currentIndex: nextIdx,
+                    currentBid: np.base,
+                    currentBidder: null,
+                    hasBid: false,
+                    bidHistory: [],
+                    timerEnd: Date.now() + TIMER_SECONDS * 1000,
+                    nextPlayerAt: null,
+                    remainingPauseMs: null,
+                    lastEvent: null
+                });
+            } finally { isAutoProcessing = false; }
+        }; 
+
+        // ==========================================
+        // 4. UI RENDERING
+        // ==========================================
+        function renderAll() {
+            if (!roomData) return;
+            document.getElementById('view-landing').classList.add('hidden');
+            document.getElementById('view-lobby').classList.toggle('hidden', roomData.status !== 'LOBBY');
+            document.getElementById('view-auction').classList.toggle('hidden', !['LIVE', 'TRANSITION', 'PAUSED'].includes(roomData.status));
+            document.getElementById('view-ended').classList.toggle('hidden', roomData.status !== 'ENDED');
+
+            if (roomData.status === 'LOBBY') renderLobby();
+            else if (roomData.status === 'ENDED') renderEnded();
+            else renderAuction();
+        }
+
+        function renderLobby() {
+            document.getElementById('btn-start-auction').classList.toggle('hidden', !isHost());
+            const grid = document.getElementById('lobby-teams-grid');
+            grid.innerHTML = TEAM_DEFS.map(def => {
+                const t = roomData.teams[def.id];
+                const isMine = t.ownerId === clientId;
+                const taken = !!t.ownerId;
+                return `
+                    <button onclick="selectTeam('${t.id}')" class="glass-panel rounded-2xl p-3.5 text-left border transition ${isMine ? 'border-gold-400 ring-2 ring-gold-400/30' : taken ? 'border-emerald-500/40 opacity-85' : 'border-white/10 hover:border-white/30'}">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="w-3.5 h-3.5 rounded-full" style="background:${t.color}"></span>
+                            <span class="text-[10px] font-bold uppercase ${isMine ? 'text-gold-400' : taken ? 'text-emerald-400' : 'text-slate-500'}">${isMine ? 'YOUR TEAM' : taken ? 'TAKEN' : 'OPEN'}</span>
+                        </div>
+                        <h4 class="font-display text-xl font-bold text-white leading-none">${t.id}</h4>
+                        <p class="text-[10px] text-slate-400 truncate mt-1">${t.ownerName || 'Tap to pick'}</p>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderAuction() {
+            const p = roomData.players[roomData.currentIndex];
+            document.getElementById('player-set-badge').textContent = p.set;
+            document.getElementById('player-counter').textContent = `Player ${roomData.currentIndex + 1} / ${roomData.players.length}`;
+            document.getElementById('player-avatar').textContent = p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+            document.getElementById('player-role-badge').textContent = p.role;
+            document.getElementById('player-nat-badge').textContent = p.nat;
+            document.getElementById('player-name').textContent = p.name;
+            document.getElementById('player-base-price').textContent = formatK(p.base);
+            document.getElementById('current-bid-amount').textContent = formatK(roomData.currentBid);
+
+            const bidderName = document.getElementById('highest-bidder-name');
+            const bidderDot = document.getElementById('highest-bidder-dot');
+            if (roomData.hasBid && roomData.currentBidder) {
+                const bt = roomData.teams[roomData.currentBidder];
+                bidderName.textContent = bt.id;
+                bidderName.className = 'font-display text-lg font-bold uppercase text-white';
+                bidderDot.style.background = bt.color;
+            } else {
+                bidderName.textContent = 'No Bids Yet';
+                bidderName.className = 'font-display text-lg font-bold uppercase text-slate-400';
+                bidderDot.style.background = '#475569';
+            }
+
+            const nextBid = roomData.hasBid ? roomData.currentBid + getNextBidIncrement(roomData.currentBid) : p.base;
+            document.getElementById('next-bid-label').textContent = formatK(nextBid);
+
+            const myTeamId = getMyTeamId();
+            const btnBid = document.getElementById('btn-place-bid');
+            const statusTxt = document.getElementById('my-team-status');
+            if (!myTeamId) {
+                btnBid.disabled = true;
+                statusTxt.textContent = 'Spectator Mode (No team selected)';
+            } else if (roomData.currentBidder === myTeamId) {
+                btnBid.disabled = true;
+                statusTxt.textContent = `You (${myTeamId}) hold the highest bid!`;
+            } else if (roomData.status !== 'LIVE') {
+                btnBid.disabled = true;
+                statusTxt.textContent = roomData.status === 'PAUSED' ? 'Auction paused by host' : 'Moving to next player...';
+            } else {
+                btnBid.disabled = false;
+                statusTxt.textContent = `Bidding as ${myTeamId} • Purse Left: ${formatK(roomData.teams[myTeamId].purse)}`;
+            }
+
+            document.getElementById('host-controls-panel').classList.toggle('hidden', !isHost());
+            document.getElementById('btn-host-pause').innerHTML = roomData.status === 'PAUSED' ? '<i class="fa-solid fa-play mr-1"></i> Resume' : '<i class="fa-solid fa-pause mr-1"></i> Pause';
+
+            const stamp = document.getElementById('status-stamp');
+            if (roomData.status === 'TRANSITION' && roomData.lastEvent) {
+                stamp.classList.remove('hidden');
+                stamp.classList.add('flex');
+                const txt = document.getElementById('status-stamp-text');
+                const det = document.getElementById('status-stamp-detail');
+                if (roomData.lastEvent.type === 'SOLD') {
+                    txt.textContent = 'SOLD!';
+                    txt.className = 'stamp-sold border-4 border-emerald-400 text-emerald-400 font-display text-5xl sm:text-6xl font-black uppercase px-8 py-2 rounded-2xl tracking-widest shadow-2xl mb-3';
+                    det.textContent = `${roomData.lastEvent.player} → ${roomData.lastEvent.teamId} (${formatK(roomData.lastEvent.price)})`;
+                } else {
+                    txt.textContent = 'UNSOLD';
+                    txt.className = 'stamp-sold border-4 border-rose-500 text-rose-500 font-display text-5xl sm:text-6xl font-black uppercase px-8 py-2 rounded-2xl tracking-widest shadow-2xl mb-3';
+                    det.textContent = roomData.lastEvent.player;
+                }
+            } else {
+                stamp.classList.add('hidden');
+                stamp.classList.remove('flex');
+            }
+
+            const hist = document.getElementById('bid-history-list');
+            hist.innerHTML = (roomData.bidHistory && roomData.bidHistory.length)
+                ? roomData.bidHistory.map(h => `<span class="px-2.5 py-1 rounded-lg bg-stadium-950 border border-white/10 font-bold text-slate-200">${h.teamId}: <span class="text-gold-400">${formatK(h.amount)}</span></span>`).join('')
+                : '<span class="text-slate-500">Waiting for first bid...</span>';
+
+            document.getElementById('live-teams-list').innerHTML = TEAM_DEFS.map(def => {
+                const t = roomData.teams[def.id];
+                const os = t.players.filter(x => x.nat === 'OS').length;
+                return `
+                    <button onclick="openSquadModal('${t.id}')" class="w-full p-2.5 rounded-xl bg-stadium-950/70 hover:bg-stadium-800 border border-white/10 flex items-center justify-between text-left transition">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full flex-shrink-0" style="background:${t.color}"></span>
+                            <div>
+                                <div class="font-display text-sm font-bold text-white leading-none">${t.id}</div>
+                                <div class="text-[10px] text-slate-400 mt-0.5">${t.players.length} players • ${os} OS</div>
+                            </div>
+                        </div>
+                        <span class="font-display text-sm font-bold text-gold-400">${formatK(t.purse)}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderEnded() {
+            document.getElementById('final-squads-grid').innerHTML = TEAM_DEFS.map(def => {
+                const t = roomData.teams[def.id];
+                return `
+                    <div class="glass-panel rounded-2xl p-4 border border-white/10">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-display text-lg font-bold text-white">${t.id} — ${t.name}</h3>
+                            <span class="text-xs font-bold text-gold-400">${formatK(t.purse)} left</span>
+                        </div>
+                        <div class="space-y-1 text-xs text-slate-300">
+                            ${t.players.length ? t.players.map(pl => `<div class="flex justify-between"><span>${pl.name} (${pl.role})</span><span class="text-gold-400 font-bold">${formatK(pl.price)}</span></div>`).join('') : '<span class="text-slate-500">No players bought</span>'}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateTimerDisplay() {
+            if (!roomData) return;
+            const timerEl = document.getElementById('auction-timer');
+            const barEl = document.getElementById('auction-timer-bar');
+            const nextCdEl = document.getElementById('auto-next-countdown');
+
+            if (roomData.status === 'TRANSITION' && roomData.nextPlayerAt) {
+                const remNext = Math.max(0, Math.ceil((roomData.nextPlayerAt - Date.now()) / 1000));
+                timerEl.textContent = '0';
+                barEl.style.width = '0%';
+                if (nextCdEl) {
+                    const isLast = roomData.currentIndex + 1 >= roomData.players.length;
+                    nextCdEl.textContent = isLast ? `Finishing auction in ${remNext}...` : `Next player in ${remNext}...`;
+                }
+                if (remNext === 0 && isHost() && !isAutoProcessing) hostNextPlayer();
+                return;
+            }
+
+            if (roomData.status !== 'LIVE' || !roomData.timerEnd) {
+                timerEl.textContent = roomData.status === 'PAUSED' ? 'II' : '0';
+                return;
+            }
+
+            const msLeft = Math.max(0, roomData.timerEnd - Date.now());
+            const left = Math.ceil(msLeft / 1000);
+            const pct = Math.max(0, Math.min(100, (msLeft / (TIMER_SECONDS * 1000)) * 100));
+
+            timerEl.textContent = left;
+            timerEl.className = `font-display text-4xl font-bold leading-none mt-1 ${left <= 3 ? 'text-rose-500 animate-pulse' : 'text-gold-400'}`;
+            barEl.style.width = `${pct}%`;
+            barEl.className = `h-full transition-all duration-200 ease-linear ${left <= 3 ? 'bg-gradient-to-r from-rose-500 to-red-600' : 'bg-gradient-to-r from-gold-400 to-amber-500'}`;
+
+            if (left <= 3 && left > 0 && left !== lastTimerTickSec) { lastTimerTickSec = left; playSound('tick'); }
+            if (left > 3) lastTimerTickSec = -1;
+            if (msLeft === 0 && isHost() && !isAutoProcessing && !roomData.lastEvent) hostMarkSoldOrUnsold();
+        }
+        setInterval(updateTimerDisplay, 200);
+
+        window.openSquadModal = (teamId) => {
+            const t = roomData.teams[teamId];
+            document.getElementById('modal-team-title').textContent = `${t.id} — ${t.name}`;
+            document.getElementById('modal-team-stats').innerHTML = `<span>Purse Left: <b class="text-gold-400">${formatK(t.purse)}</b></span><span>Players: <b class="text-white">${t.players.length}/${MAX_SQUAD}</b></span>`;
+            document.getElementById('modal-team-players').innerHTML = t.players.length
+                ? t.players.map(pl => `<div class="p-2 rounded-lg bg-stadium-950/80 border border-white/10 flex justify-between text-xs"><span><b>${pl.name}</b> • ${pl.role} (${pl.nat})</span><span class="text-gold-400 font-bold">${formatK(pl.price)}</span></div>`).join('')
+                : '<p class="text-xs text-slate-500 text-center py-4">No players bought yet</p>';
+            document.getElementById('squad-modal').classList.remove('hidden');
+        };
+        window.closeSquadModal = () => document.getElementById('squad-modal').classList.add('hidden');
+        window.toggleSound = () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btn-sound').innerHTML = soundEnabled ? '<i class="fa-solid fa-volume-high"></i>' : '<i class="fa-solid fa-volume-xmark text-rose-400"></i>';
+        };
+        window.copyRoomCode = () => { navigator.clipboard.writeText(roomCode); showToast('Room code copied!', 'gold'); };
+        window.copyRoomLink = () => { navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}?room=${roomCode}`); showToast('Invite link copied!', 'gold'); };
+        window.copyAllSquads = () => {
+            const txt = TEAM_DEFS.map(d => {
+                const t = roomData.teams[d.id];
+                const list = t.players.map(p => `- ${p.name} (${formatK(p.price)})`).join('\n');
+                return `*${t.id}* (Left: ${formatK(t.purse)})\n${list || 'No players'}`;
+            }).join('\n\n');
+            navigator.clipboard.writeText(txt);
+            showToast('Squads copied for WhatsApp!', 'gold');
+        };
+        window.leaveRoom = () => { location.reload(); };
+
+        initApp();
+    </script>
+</body>
+</html>
